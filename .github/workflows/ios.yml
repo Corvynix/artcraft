@@ -10,30 +10,16 @@ jobs:
         with:
           targets: aarch64-apple-ios
       - uses: Swatinem/rust-cache@v2
+      - name: Patch for iOS
+        run: |
+          sed -i 's|^eframe = .*|eframe = { version = "0.36", default-features = false, features = ["default_fonts", "wgpu", "accesskit", "persistence", "links"] }|' artcraft-native/Cargo.toml
+          grep -n '^eframe' artcraft-native/Cargo.toml
       - name: Build
         env:
           SQLX_OFFLINE: "true"
-        run: cargo build -p artcraft_native --release --target aarch64-apple-ios
-      - name: Package
         run: |
-          mkdir -p Payload/ArtCraft.app
-          cp target/aarch64-apple-ios/release/artcraft-native Payload/ArtCraft.app/ArtCraft
-          cat > Payload/ArtCraft.app/Info.plist <<'EOF'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-          <key>CFBundleExecutable</key><string>ArtCraft</string>
-          <key>CFBundleIdentifier</key><string>ai.artcraft.native</string>
-          <key>CFBundleName</key><string>ArtCraft</string>
-          <key>CFBundlePackageType</key><string>APPL</string>
-          <key>CFBundleVersion</key><string>1</string>
-          <key>CFBundleShortVersionString</key><string>1.0</string>
-          <key>MinimumOSVersion</key><string>15.0</string>
-          <key>UIDeviceFamily</key><array><integer>2</integer></array>
-          </dict></plist>
-          EOF
-          zip -r ArtCraft.ipa Payload
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ArtCraft-ipa
-          path: ArtCraft.ipa
+          set -o pipefail
+          cargo build -p artcraft_native --release --target aarch64-apple-ios 2>&1 | tee build.log
+      - name: Show errors
+        if: failure()
+        run: grep -n "^error" -A7 build.log | head -90
